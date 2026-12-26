@@ -12,7 +12,9 @@
     <script src="https://unpkg.com/lucide@latest"></script>
     <!-- HTML5-QRCode Library untuk Scan Barcode/QR -->
     <script src="https://unpkg.com/html5-qrcode" type="text/javascript"></script>
-    <!-- SheetJS (xlsx) Library untuk Export ke Excel -->
+    <!-- ExcelJS (styling, border, print setup A4 Landscape) -->
+    <script src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js"></script>
+    <!-- SheetJS (fallback jika ExcelJS gagal dimuat) -->
     <script src="https://cdn.sheetjs.com/xlsx-0.20.1/package/dist/xlsx.full.min.js"></script>
     <!-- QRCode.js Library untuk Generate QR Code Guru -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
@@ -58,7 +60,7 @@
                 </div>
                 <div>
                     <h1 class="text-xl font-bold text-slate-900 leading-tight">Sistem Absensi Guru</h1>
-                    <p class="text-xs text-slate-500">Auto-Scan QR • Buat QR Guru • Excel Rapi • Lapor Grup WA</p>
+                    <p class="text-xs text-slate-500">Auto-Scan QR • Buat QR Guru • Excel Siap Cetak • Lapor Grup WA</p>
                 </div>
             </div>
 
@@ -242,7 +244,7 @@
                     <div class="flex flex-wrap items-center gap-2">
                         <button onclick="exportToExcel()" class="flex items-center gap-2 bg-green-600 hover:bg-green-700 text-white px-4 py-2 rounded-xl text-sm font-medium transition shadow-sm">
                             <i data-lucide="file-spreadsheet" class="w-4 h-4"></i>
-                            Export Excel Rapi (.xlsx)
+                            Export Excel Siap Cetak (.xlsx)
                         </button>
                         <button onclick="openClearConfirmModal()" class="flex items-center gap-2 bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 px-4 py-2 rounded-xl text-sm font-medium transition">
                             <i data-lucide="trash-2" class="w-4 h-4"></i>
@@ -422,6 +424,10 @@
                     <label for="setNamaSekolah" class="block text-sm font-medium text-slate-700 mb-1">Nama Sekolah / Instansi (untuk Excel)</label>
                     <input type="text" id="setNamaSekolah" placeholder="Contoh: SMA Islam Plus Musthofa Kamal" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-blue-500 outline-none text-sm">
                 </div>
+                <div>
+                    <label for="setKepalaSekolah" class="block text-sm font-medium text-slate-700 mb-1">Nama Kepala Sekolah (Tanda Tangan Excel)</label>
+                    <input type="text" id="setKepalaSekolah" placeholder="Contoh: H. Ahmad Fauzi, M.Pd." class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-blue-500 outline-none text-sm">
+                </div>
                 <div class="grid grid-cols-2 gap-3">
                     <div>
                         <label for="setJamMasuk" class="block text-sm font-medium text-slate-700 mb-1">Jam Masuk (WIB)</label>
@@ -500,6 +506,7 @@
 
         let settings = {
             namaSekolah: 'Sekolah / Instansi',
+            kepalaSekolah: 'Kepala Sekolah',
             jamMasuk: '07:00',
             jamPulang: '14:00',
             waLink: 'https://chat.whatsapp.com/',
@@ -630,6 +637,7 @@
 
         function openSettingsModal() {
             document.getElementById('setNamaSekolah').value = settings.namaSekolah || '';
+            document.getElementById('setKepalaSekolah').value = settings.kepalaSekolah || '';
             document.getElementById('setJamMasuk').value = settings.jamMasuk;
             document.getElementById('setJamPulang').value = settings.jamPulang || '14:00';
             document.getElementById('setWaLink').value = settings.waLink;
@@ -651,6 +659,7 @@
         function saveSettings(e) {
             e.preventDefault();
             settings.namaSekolah = document.getElementById('setNamaSekolah').value.trim() || 'Sekolah / Instansi';
+            settings.kepalaSekolah = document.getElementById('setKepalaSekolah').value.trim() || 'Kepala Sekolah';
             settings.jamMasuk = document.getElementById('setJamMasuk').value || '07:00';
             settings.jamPulang = document.getElementById('setJamPulang').value || '14:00';
             settings.waLink = document.getElementById('setWaLink').value.trim();
@@ -1067,8 +1076,8 @@
             showToast('Semua data absensi berhasil dihapus');
         }
 
-        // --- Export ke Excel (.xlsx) Rapi ---
-        function exportToExcel() {
+        // --- Export Excel Siap Cetak (ExcelJS + fallback SheetJS) ---
+        async function exportToExcel() {
             if (absensiList.length === 0) {
                 showToast('Belum ada data untuk diekspor!');
                 return;
@@ -1077,75 +1086,213 @@
             const now = new Date();
             const tglCetak = now.toLocaleDateString('id-ID', { day: '2-digit', month: 'long', year: 'numeric' });
             const jamCetak = now.toLocaleTimeString('id-ID', { hour12: false });
+            const today = now.toISOString().slice(0, 10);
+            const ordered = [...absensiList].reverse();
 
-            // Hitung ringkasan
             const totalDatang = absensiList.filter(x => (x.jenisAbsen || 'Datang') === 'Datang').length;
             const totalPulang = absensiList.filter(x => x.jenisAbsen === 'Pulang').length;
             const totalTepat = absensiList.filter(x => x.statusLabel === 'Tepat Waktu').length;
             const totalTerlambat = absensiList.filter(x => x.statusLabel.startsWith('Terlambat')).length;
 
-            // Susun baris dengan Kop & Tabel
-            const sheetRows = [
-                ['REKAPITULASI ABSENSI GURU'],
-                [settings.namaSekolah || 'Sekolah / Instansi'],
-                [`Jam Masuk Standar: ${settings.jamMasuk} WIB | Jam Pulang Standar: ${settings.jamPulang || '14:00'} WIB | Dicetak: ${tglCetak} ${jamCetak}`],
-                [],
-                ['No', 'Nama Guru', 'Jabatan', 'Jenis Absen', 'Tanggal', 'Jam (WIB)', 'Status', 'Selisih Waktu', 'Keterangan']
-            ];
+            if (window.ExcelJS) {
+                try {
+                    const wb = new ExcelJS.Workbook();
+                    const ws = wb.addWorksheet('Rekap Absensi Guru', {
+                        pageSetup: {
+                            paperSize: 9, // A4
+                            orientation: 'landscape',
+                            fitToPage: true,
+                            fitToWidth: 1,
+                            fitToHeight: 0,
+                            margins: { left: 0.4, right: 0.4, top: 0.5, bottom: 0.5, header: 0.2, footer: 0.2 }
+                        },
+                        views: [{ showGridLines: true }]
+                    });
 
-            // Urutkan kronologis dari nomor 1
-            const ordered = [...absensiList].reverse();
-            ordered.forEach((item, index) => {
-                sheetRows.push([
-                    index + 1,
-                    item.nama,
-                    item.jabatan,
-                    item.jenisAbsen || 'Datang',
-                    item.tanggal,
-                    item.jamDatang,
-                    item.statusLabel,
-                    item.selisihText,
-                    item.keterangan || '-'
-                ]);
-            });
+                    // Kop Judul
+                    ws.mergeCells('A1:I1');
+                    const cTitle = ws.getCell('A1');
+                    cTitle.value = 'REKAPITULASI ABSENSI GURU';
+                    cTitle.font = { name: 'Calibri', size: 15, bold: true, color: { argb: 'FF0F172A' } };
+                    cTitle.alignment = { horizontal: 'center', vertical: 'middle' };
+                    ws.getRow(1).height = 26;
 
-            // Baris Ringkasan di bawah
-            sheetRows.push([]);
-            sheetRows.push(['RINGKASAN', '', '', '', '', '', '', '', '']);
-            sheetRows.push(['Total Tercatat', absensiList.length]);
-            sheetRows.push(['Absen Datang', totalDatang]);
-            sheetRows.push(['Absen Pulang', totalPulang]);
-            sheetRows.push(['Tepat Waktu', totalTepat]);
-            sheetRows.push(['Terlambat', totalTerlambat]);
+                    ws.mergeCells('A2:I2');
+                    const cSchool = ws.getCell('A2');
+                    cSchool.value = (settings.namaSekolah || 'Sekolah / Instansi').toUpperCase();
+                    cSchool.font = { name: 'Calibri', size: 12, bold: true, color: { argb: 'FF1D4ED8' } };
+                    cSchool.alignment = { horizontal: 'center', vertical: 'middle' };
+                    ws.getRow(2).height = 20;
 
-            const worksheet = XLSX.utils.aoa_to_sheet(sheetRows);
+                    ws.mergeCells('A3:I3');
+                    const cMeta = ws.getCell('A3');
+                    cMeta.value = `Jam Masuk Standar: ${settings.jamMasuk} WIB  |  Jam Pulang Standar: ${settings.jamPulang || '14:00'} WIB  |  Dicetak: ${tglCetak} ${jamCetak}`;
+                    cMeta.font = { name: 'Calibri', size: 10, italic: true, color: { argb: 'FF475569' } };
+                    cMeta.alignment = { horizontal: 'center', vertical: 'middle' };
+                    ws.getRow(3).height = 18;
 
-            // Merge kop judul
-            worksheet['!merges'] = [
-                { s: { r: 0, c: 0 }, e: { r: 0, c: 8 } },
-                { s: { r: 1, c: 0 }, e: { r: 1, c: 8 } },
-                { s: { r: 2, c: 0 }, e: { r: 2, c: 8 } }
-            ];
+                    // Header Tabel (Baris 5)
+                    const headers = ['No', 'Nama Guru', 'Jabatan', 'Jenis', 'Tanggal', 'Jam (WIB)', 'Status', 'Selisih Waktu', 'Keterangan'];
+                    const headerRow = ws.getRow(5);
+                    headerRow.height = 24;
 
-            // Lebar kolom otomatis agar tidak terpotong
-            worksheet['!cols'] = [
-                { wch: 6 },
-                { wch: 28 },
-                { wch: 22 },
-                { wch: 13 },
-                { wch: 14 },
-                { wch: 12 },
-                { wch: 24 },
-                { wch: 22 },
-                { wch: 26 }
-            ];
+                    const thinBorder = {
+                        top: { style: 'thin', color: { argb: 'FFCBD5E1' } },
+                        left: { style: 'thin', color: { argb: 'FFCBD5E1' } },
+                        bottom: { style: 'thin', color: { argb: 'FFCBD5E1' } },
+                        right: { style: 'thin', color: { argb: 'FFCBD5E1' } }
+                    };
 
+                    headers.forEach((h, i) => {
+                        const cell = headerRow.getCell(i + 1);
+                        cell.value = h;
+                        cell.font = { name: 'Calibri', size: 11, bold: true, color: { argb: 'FFFFFFFF' } };
+                        cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF1E3A8A' } };
+                        cell.alignment = { horizontal: i === 0 || i >= 3 && i <= 5 ? 'center' : 'left', vertical: 'middle', wrapText: true };
+                        cell.border = thinBorder;
+                    });
+
+                    // Isi Data (Mulai Baris 6)
+                    let rowIdx = 6;
+                    ordered.forEach((item, index) => {
+                        const row = ws.getRow(rowIdx);
+                        row.height = 20;
+                        const zebra = index % 2 === 1 ? 'FFF8FAFC' : 'FFFFFFFF';
+
+                        let statusBg = 'FFDCFCE7';
+                        let statusFg = 'FF166534';
+                        if (item.statusLabel === 'Terlambat') {
+                            statusBg = settings.colorMode === 'red_then_yellow' ? 'FFFEE2E2' : 'FFFEF9C3';
+                            statusFg = settings.colorMode === 'red_then_yellow' ? 'FF991B1B' : 'FF854D0E';
+                        } else if (item.statusLabel === 'Terlambat > 30 Menit') {
+                            statusBg = settings.colorMode === 'red_then_yellow' ? 'FFFEF9C3' : 'FFFEE2E2';
+                            statusFg = settings.colorMode === 'red_then_yellow' ? 'FF854D0E' : 'FF991B1B';
+                        } else if (item.statusLabel === 'Pulang Tepat Waktu') {
+                            statusBg = 'FFDBEAFE';
+                            statusFg = 'FF1E40AF';
+                        } else if (item.statusLabel === 'Pulang Awal') {
+                            statusBg = 'FFFFEDD5';
+                            statusFg = 'FF9A3412';
+                        }
+
+                        const values = [
+                            index + 1,
+                            item.nama,
+                            item.jabatan,
+                            item.jenisAbsen || 'Datang',
+                            item.tanggal,
+                            item.jamDatang,
+                            item.statusLabel,
+                            item.selisihText,
+                            item.keterangan || '-'
+                        ];
+
+                        values.forEach((val, i) => {
+                            const cell = row.getCell(i + 1);
+                            cell.value = val;
+                            cell.border = thinBorder;
+                            cell.font = { name: 'Calibri', size: 10.5, bold: i === 1 || i === 5, color: { argb: 'FF0F172A' } };
+                            cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: zebra } };
+                            cell.alignment = {
+                                horizontal: i === 0 || (i >= 3 && i <= 5) ? 'center' : 'left',
+                                vertical: 'middle',
+                                wrapText: true
+                            };
+
+                            if (i === 6) {
+                                cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: statusBg } };
+                                cell.font = { name: 'Calibri', size: 10.5, bold: true, color: { argb: statusFg } };
+                                cell.alignment = { horizontal: 'center', vertical: 'middle' };
+                            }
+                        });
+                        rowIdx++;
+                    });
+
+                    // Ringkasan di bawah
+                    rowIdx += 1;
+                    const summaryRows = [
+                        ['Total Tercatat', absensiList.length],
+                        ['Absen Datang', totalDatang],
+                        ['Absen Pulang', totalPulang],
+                        ['Tepat Waktu', totalTepat],
+                        ['Terlambat', totalTerlambat]
+                    ];
+
+                    ws.mergeCells(`A${rowIdx}:B${rowIdx}`);
+                    const sTitle = ws.getCell(`A${rowIdx}`);
+                    sTitle.value = 'RINGKASAN KEHADIRAN';
+                    sTitle.font = { bold: true, size: 10.5, color: { argb: 'FF0F172A' } };
+                    sTitle.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FFE2E8F0' } };
+                    sTitle.alignment = { horizontal: 'left', vertical: 'middle' };
+                    ws.getCell(`A${rowIdx}`).border = thinBorder;
+                    ws.getCell(`B${rowIdx}`).border = thinBorder;
+                    rowIdx++;
+
+                    summaryRows.forEach(([label, val]) => {
+                        const r = ws.getRow(rowIdx);
+                        r.height = 19;
+                        r.getCell(1).value = label;
+                        r.getCell(2).value = val;
+                        r.getCell(1).font = { size: 10 };
+                        r.getCell(2).font = { size: 10, bold: true };
+                        r.getCell(2).alignment = { horizontal: 'center', vertical: 'middle' };
+                        r.getCell(1).border = thinBorder;
+                        r.getCell(2).border = thinBorder;
+                        rowIdx++;
+                    });
+
+                    // Blok Tanda Tangan Kepala Sekolah (kanan bawah)
+                    const sigStart = rowIdx - 4;
+                    ws.mergeCells(`G${sigStart}:I${sigStart}`);
+                    ws.getCell(`G${sigStart}`).value = `Dicetak pada: ${tglCetak}`;
+                    ws.getCell(`G${sigStart}`).alignment = { horizontal: 'center' };
+
+                    ws.mergeCells(`G${sigStart + 1}:I${sigStart + 1}`);
+                    ws.getCell(`G${sigStart + 1}`).value = 'Mengetahui, Kepala Sekolah';
+                    ws.getCell(`G${sigStart + 1}`).alignment = { horizontal: 'center' };
+
+                    ws.mergeCells(`G${sigStart + 4}:I${sigStart + 4}`);
+                    const sigName = ws.getCell(`G${sigStart + 4}`);
+                    sigName.value = settings.kepalaSekolah || 'Kepala Sekolah';
+                    sigName.font = { bold: true, underline: true };
+                    sigName.alignment = { horizontal: 'center' };
+
+                    // Lebar Kolom
+                    const widths = [7, 28, 22, 12, 14, 12, 24, 22, 28];
+                    widths.forEach((w, idx) => { ws.getColumn(idx + 1).width = w; });
+
+                    const buffer = await wb.xlsx.writeBuffer();
+                    const blob = new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+                    const url = URL.createObjectURL(blob);
+                    const a = document.createElement('a');
+                    a.href = url;
+                    a.download = `Rekap_Absensi_Guru_${today}.xlsx`;
+                    a.click();
+                    URL.revokeObjectURL(url);
+                    showToast('File Excel siap cetak (.xlsx) berhasil diunduh!');
+                    return;
+                } catch (err) {
+                    console.error('ExcelJS error, fallback ke SheetJS:', err);
+                }
+            }
+
+            // Fallback SheetJS
+            const rows = ordered.map((item, idx) => ({
+                'No': idx + 1,
+                'Nama Guru': item.nama,
+                'Jabatan': item.jabatan,
+                'Jenis': item.jenisAbsen || 'Datang',
+                'Tanggal': item.tanggal,
+                'Jam (WIB)': item.jamDatang,
+                'Status': item.statusLabel,
+                'Selisih Waktu': item.selisihText,
+                'Keterangan': item.keterangan || '-'
+            }));
+            const worksheet = XLSX.utils.json_to_sheet(rows);
             const workbook = XLSX.utils.book_new();
             XLSX.utils.book_append_sheet(workbook, worksheet, 'Rekap Absensi');
-
-            const today = now.toISOString().slice(0, 10);
             XLSX.writeFile(workbook, `Rekap_Absensi_Guru_${today}.xlsx`);
-            showToast('File Excel (.xlsx) rapi berhasil diunduh!');
+            showToast('File Excel (.xlsx) berhasil diunduh!');
         }
 
         // --- GENERATOR QR CODE GURU ---
