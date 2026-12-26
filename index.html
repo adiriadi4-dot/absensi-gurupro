@@ -34,7 +34,7 @@
                 </div>
                 <div>
                     <h1 class="text-xl font-bold text-slate-900 leading-tight">Sistem Absensi Guru & Siswa</h1>
-                    <p class="text-xs text-slate-500">7 Kelas Otomatis • Upload Excel/CSV • Unduh QR • Excel Terpisah</p>
+                    <p class="text-xs text-slate-500">7 Kelas Otomatis • Input Guru & Siswa Terpisah • Unduh QR • Excel Terpisah</p>
                 </div>
             </div>
             <div class="flex items-center justify-between sm:justify-end gap-3">
@@ -54,7 +54,7 @@
                 <i data-lucide="scan-line" class="w-4 h-4"></i> Scan Absen
             </button>
             <button id="tabBtnDirectory" onclick="switchTab('directory')" class="flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold bg-slate-100 text-slate-600 hover:bg-slate-200 transition">
-                <i data-lucide="users" class="w-4 h-4"></i> Upload Data & Unduh QR
+                <i data-lucide="users" class="w-4 h-4"></i> Input Data & Unduh QR
             </button>
             <button id="tabBtnQr" onclick="switchTab('qr')" class="flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold bg-slate-100 text-slate-600 hover:bg-slate-200 transition">
                 <i data-lucide="printer" class="w-4 h-4"></i> Cetak Kartu QR
@@ -259,58 +259,66 @@
             </section>
         </div>
 
-        <!-- ==================== TAB 2: UPLOAD DATA & UNDUH QR (BERSEBELAHAN) ==================== -->
+        <!-- ==================== TAB 2: INPUT DATA (GURU & SISWA) + UNDUH QR ==================== -->
         <div id="tabDirectory" class="hidden space-y-6 no-print">
             <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-                <!-- Kolom Kiri: Upload / Import Data Guru & Siswa -->
-                <section class="lg:col-span-6 bg-white rounded-2xl border border-slate-200 shadow-sm p-5 space-y-5">
-                    <div class="flex items-center justify-between">
-                        <h2 class="text-base font-bold text-slate-900 flex items-center gap-2">
-                            <i data-lucide="upload-cloud" class="w-5 h-5 text-blue-600"></i> Upload / Import Data Guru & Siswa
-                        </h2>
-                        <button onclick="downloadImportTemplate()" class="text-xs font-semibold text-blue-700 bg-blue-50 hover:bg-blue-100 px-3 py-1.5 rounded-lg border border-blue-200">
-                            Unduh Template CSV
-                        </button>
-                    </div>
+                <!-- Kolom Kiri: 2 Tempat Input Terpisah (Guru & Siswa) + Upload File -->
+                <div class="lg:col-span-6 space-y-5">
+                    <!-- Upload Excel/CSV Bersama -->
+                    <section class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <div>
+                            <h2 class="text-sm font-bold text-slate-900">Upload File Excel / CSV (Opsional)</h2>
+                            <p class="text-[11px] text-slate-500">Format: <code>Peran</code>, <code>Nama</code>, <code>Kelas_atau_Jabatan</code></p>
+                        </div>
+                        <div class="flex items-center gap-2 shrink-0">
+                            <button onclick="downloadImportTemplate()" class="text-xs font-semibold text-blue-700 bg-blue-50 hover:bg-blue-100 px-3 py-2 rounded-xl border border-blue-200">
+                                Template CSV
+                            </button>
+                            <label class="inline-flex items-center gap-1.5 bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold px-3.5 py-2 rounded-xl cursor-pointer">
+                                <i data-lucide="file-up" class="w-3.5 h-3.5"></i> Upload
+                                <input type="file" id="uploadMasterFile" accept=".xlsx,.xls,.csv" onchange="handleMasterFileUpload(event)" class="hidden">
+                            </label>
+                        </div>
+                    </section>
 
-                    <!-- Upload File Excel / CSV -->
-                    <div class="border-2 border-dashed border-blue-300 bg-blue-50/40 rounded-2xl p-4 text-center space-y-2">
-                        <p class="text-xs font-semibold text-slate-800">Upload file <code>.xlsx</code>, <code>.xls</code>, atau <code>.csv</code></p>
-                        <p class="text-[11px] text-slate-500">Kolom: <code>Peran</code> (Guru/Siswa), <code>Nama</code>, <code>Kelas_atau_Jabatan</code></p>
-                        <label class="inline-flex items-center gap-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold px-4 py-2.5 rounded-xl cursor-pointer shadow-sm">
-                            <i data-lucide="file-up" class="w-4 h-4"></i> Pilih File Excel / CSV
-                            <input type="file" id="uploadMasterFile" accept=".xlsx,.xls,.csv" onchange="handleMasterFileUpload(event)" class="hidden">
-                        </label>
-                    </div>
-
-                    <!-- Tambah Guru -->
-                    <div class="space-y-2 pt-2 border-t">
+                    <!-- Kotak Input Guru -->
+                    <section class="bg-white rounded-2xl border-2 border-blue-200 shadow-sm p-5 space-y-3">
                         <div class="flex items-center justify-between">
-                            <h3 class="text-sm font-bold text-slate-800">👨‍🏫 Guru (<span id="countMasterGuru">0</span>)</h3>
+                            <h3 class="text-base font-bold text-blue-900">👨‍🏫 Tempat Input Data Guru (<span id="countMasterGuru">0</span>)</h3>
                             <button onclick="clearMaster('guru')" class="text-xs text-red-600 hover:underline">Kosongkan</button>
                         </div>
                         <form onsubmit="addMasterGuru(event)" class="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                            <input type="text" id="masterGuruNama" required placeholder="Nama Guru" class="sm:col-span-2 px-3 py-2 rounded-xl border border-slate-300 text-sm">
+                            <input type="text" id="masterGuruNama" required placeholder="Nama Guru (contoh: Budi Santoso, S.Pd.)" class="sm:col-span-2 px-3 py-2 rounded-xl border border-slate-300 text-sm">
                             <input type="text" id="masterGuruJabatan" value="Guru Mapel" placeholder="Jabatan" class="px-3 py-2 rounded-xl border border-slate-300 text-sm">
-                            <button type="submit" class="sm:col-span-3 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold">+ Tambah Guru</button>
+                            <button type="submit" class="sm:col-span-3 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold">+ Simpan Guru</button>
                         </form>
-                        <div id="listMasterGuru" class="max-h-40 overflow-y-auto divide-y divide-slate-100 text-xs border rounded-xl"></div>
-                    </div>
+                        <details>
+                            <summary class="text-xs font-semibold text-blue-700 cursor-pointer">Input Massal Guru (1 baris: Nama|Jabatan)</summary>
+                            <textarea id="bulkGuruInput" rows="2" placeholder="Siti Aminah, S.Pd.|Guru Mapel&#10;Ahmad Fauzi, M.Pd.|Kepala Sekolah" class="w-full mt-1.5 p-2 rounded-xl border text-xs font-mono"></textarea>
+                            <button type="button" onclick="bulkAddGuru()" class="mt-1.5 px-3 py-1.5 rounded-lg bg-blue-700 text-white text-xs font-semibold">Impor Guru</button>
+                        </details>
+                        <div id="listMasterGuru" class="max-h-36 overflow-y-auto divide-y divide-slate-100 text-xs border rounded-xl"></div>
+                    </section>
 
-                    <!-- Tambah Siswa -->
-                    <div class="space-y-2 pt-2 border-t">
+                    <!-- Kotak Input Siswa -->
+                    <section class="bg-white rounded-2xl border-2 border-emerald-200 shadow-sm p-5 space-y-3">
                         <div class="flex items-center justify-between">
-                            <h3 class="text-sm font-bold text-slate-800">🎓 Siswa (<span id="countMasterSiswa">0</span>)</h3>
+                            <h3 class="text-base font-bold text-emerald-900">🎓 Tempat Input Data Siswa (<span id="countMasterSiswa">0</span>)</h3>
                             <button onclick="clearMaster('siswa')" class="text-xs text-red-600 hover:underline">Kosongkan</button>
                         </div>
                         <form onsubmit="addMasterSiswa(event)" class="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                            <input type="text" id="masterSiswaNama" required placeholder="Nama Siswa" class="sm:col-span-2 px-3 py-2 rounded-xl border border-slate-300 text-sm">
+                            <input type="text" id="masterSiswaNama" required placeholder="Nama Siswa (contoh: Ahmad Zaki)" class="sm:col-span-2 px-3 py-2 rounded-xl border border-slate-300 text-sm">
                             <select id="masterSiswaKelas" class="px-3 py-2 rounded-xl border border-slate-300 text-sm bg-white"></select>
-                            <button type="submit" class="sm:col-span-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold">+ Tambah Siswa</button>
+                            <button type="submit" class="sm:col-span-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold">+ Simpan Siswa</button>
                         </form>
-                        <div id="listMasterSiswa" class="max-h-48 overflow-y-auto divide-y divide-slate-100 text-xs border rounded-xl"></div>
-                    </div>
-                </section>
+                        <details>
+                            <summary class="text-xs font-semibold text-emerald-700 cursor-pointer">Input Massal Siswa (1 baris: Nama|Kelas)</summary>
+                            <textarea id="bulkSiswaInput" rows="2" placeholder="Ahmad Zaki|X-1&#10;Nadia Putri|XI MIPA 2&#10;Rizky Pratama|XII MIPA 2" class="w-full mt-1.5 p-2 rounded-xl border text-xs font-mono"></textarea>
+                            <button type="button" onclick="bulkAddSiswa()" class="mt-1.5 px-3 py-1.5 rounded-lg bg-emerald-700 text-white text-xs font-semibold">Impor Siswa</button>
+                        </details>
+                        <div id="listMasterSiswa" class="max-h-44 overflow-y-auto divide-y divide-slate-100 text-xs border rounded-xl"></div>
+                    </section>
+                </div>
 
                 <!-- Kolom Kanan (Di Sebelahnya): Panel Unduh QR Code -->
                 <section class="lg:col-span-6 bg-white rounded-2xl border border-slate-200 shadow-sm p-5 space-y-4">
@@ -319,7 +327,7 @@
                             <i data-lucide="download" class="w-5 h-5 text-indigo-600"></i> Unduh QR Code Guru & Siswa
                         </h2>
                         <button onclick="generateQrFromMaster()" class="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold">
-                            Sinkronkan QR dari Data
+                            Sinkronkan QR
                         </button>
                     </div>
 
@@ -333,11 +341,11 @@
                             <option value="ALL">Semua 7 Kelas</option>
                         </select>
                         <button onclick="switchTab('qr')" class="ml-auto px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-xs font-semibold">
-                            Buka Halaman Cetak A4
+                            Cetak A4
                         </button>
                     </div>
 
-                    <div id="sideQrList" class="grid grid-cols-1 sm:grid-cols-2 gap-3 max-h-[620px] overflow-y-auto pr-1"></div>
+                    <div id="sideQrList" class="grid grid-cols-1 sm:grid-cols-2 gap-3 max-h-[680px] overflow-y-auto pr-1"></div>
                 </section>
             </div>
         </div>
@@ -466,21 +474,17 @@
 
     <script>
         const DEFAULT_CLASSES = ['X-1', 'X-2', 'XI MIPA 1', 'XI MIPA 2', 'XI MIPA 3', 'XII MIPA 1', 'XII MIPA 2'];
-        const KEY_DATA = 'absensi_terpadu_data_v2';
-        const KEY_SETTINGS = 'absensi_terpadu_settings_v2';
-        const KEY_GURU = 'absensi_master_guru_v2';
-        const KEY_SISWA = 'absensi_master_siswa_v2';
-        const KEY_QR = 'absensi_qr_cards_v2';
+        const KEY_DATA = 'absensi_terpadu_data_v3';
+        const KEY_SETTINGS = 'absensi_terpadu_settings_v3';
+        const KEY_GURU = 'absensi_master_guru_v3';
+        const KEY_SISWA = 'absensi_master_siswa_v3';
+        const KEY_QR = 'absensi_qr_cards_v3';
 
         let settings = {
-            namaSekolah: 'Sekolah / Instansi',
-            kepalaSekolah: 'Kepala Sekolah',
-            guruMasuk: '07:00', guruPulang: '14:00',
-            siswaMasuk: '07:15', siswaPulang: '13:30',
-            kelasList: [...DEFAULT_CLASSES],
-            waGuruLink: 'https://chat.whatsapp.com/', waSiswaLink: 'https://chat.whatsapp.com/',
-            colorMode: 'red_then_yellow', autoWaEnabled: false, fonnteToken: '',
-            waGuruGroupId: '', waSiswaGroupId: '', classWaMapText: ''
+            namaSekolah: 'Sekolah / Instansi', kepalaSekolah: 'Kepala Sekolah',
+            guruMasuk: '07:00', guruPulang: '14:00', siswaMasuk: '07:15', siswaPulang: '13:30',
+            kelasList: [...DEFAULT_CLASSES], waGuruLink: 'https://chat.whatsapp.com/', waSiswaLink: 'https://chat.whatsapp.com/',
+            colorMode: 'red_then_yellow', autoWaEnabled: false, fonnteToken: '', waGuruGroupId: '', waSiswaGroupId: '', classWaMapText: ''
         };
 
         let absensiList = [], masterGuru = [], masterSiswa = [], qrCards = [];
@@ -488,17 +492,9 @@
         let lastScanKey = '', lastScanTime = 0, lastSavedRecord = null, lastWaMessage = '';
 
         window.onload = function () {
-            lucide.createIcons();
-            loadAll();
-            updateClock(); setInterval(updateClock, 1000);
-            setJamSekarang();
-            syncClassDropdowns();
-            toggleFormRoleFields();
-            updateSettingsUI();
-            renderTable();
-            renderMasterLists();
-            renderQrCards();
-            renderSideQrPanel();
+            lucide.createIcons(); loadAll(); updateClock(); setInterval(updateClock, 1000);
+            setJamSekarang(); syncClassDropdowns(); toggleFormRoleFields(); updateSettingsUI();
+            renderTable(); renderMasterLists(); renderQrCards(); renderSideQrPanel();
         };
 
         function loadAll() {
@@ -521,9 +517,7 @@
             ['scan', 'directory', 'qr'].forEach(t => {
                 document.getElementById('tab' + t.charAt(0).toUpperCase() + t.slice(1)).classList.toggle('hidden', t !== tab);
                 const btn = document.getElementById('tabBtn' + t.charAt(0).toUpperCase() + t.slice(1));
-                btn.className = t === tab
-                    ? 'flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold bg-blue-600 text-white shadow-sm transition'
-                    : 'flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold bg-slate-100 text-slate-600 hover:bg-slate-200 transition';
+                btn.className = t === tab ? 'flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold bg-blue-600 text-white shadow-sm transition' : 'flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold bg-slate-100 text-slate-600 hover:bg-slate-200 transition';
             });
             if (tab !== 'scan' && isCameraRunning) toggleCamera();
             if (tab === 'directory') renderSideQrPanel();
@@ -703,7 +697,7 @@
         }
 
         function simulasiScan() {
-            const samples = ['GURU|Siti Aminah, S.Pd.|Guru Kelas', 'SISWA|Ahmad Zaki|X-1', 'SISWA|Nadia Putri|XI MIPA 2', 'SISWA|Rizky Pratama|XII MIPA 1'];
+            const samples = ['GURU|Siti Aminah, S.Pd.|Guru Kelas', 'SISWA|Ahmad Zaki|X-1', 'SISWA|Nadia Putri|XI MIPA 2', 'SISWA|Rizky Pratama|XII MIPA 2'];
             onScanSuccess(samples[Math.floor(Math.random() * samples.length)]);
         }
 
@@ -835,9 +829,8 @@
         function closeClearConfirmModal() { const m = document.getElementById('clearConfirmModal'); m.classList.add('hidden'); m.classList.remove('flex'); }
         function clearAllData() { absensiList = []; saveData(); renderTable(); closeClearConfirmModal(); showToast('Semua rekap dihapus'); }
 
-        // --- Upload / Import Excel & CSV ---
         function downloadImportTemplate() {
-            const csv = "Peran,Nama,Kelas_atau_Jabatan\nGuru,Budi Santoso,S.Pd.,Guru Mapel\nSiswa,Ahmad Zaki,X-1\nSiswa,Nadia Putri,XI MIPA 2\nSiswa,Rizky Pratama,XII MIPA 1\n";
+            const csv = "Peran,Nama,Kelas_atau_Jabatan\nGuru,Budi Santoso,S.Pd.,Guru Mapel\nSiswa,Ahmad Zaki,X-1\nSiswa,Nadia Putri,XI MIPA 2\nSiswa,Rizky Pratama,XII MIPA 2\n";
             const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
             const url = URL.createObjectURL(blob);
             const a = document.createElement('a'); a.href = url; a.download = 'Template_Guru_Siswa.csv'; a.click(); URL.revokeObjectURL(url);
@@ -849,28 +842,22 @@
             try {
                 const data = await file.arrayBuffer();
                 const wb = XLSX.read(data, { type: 'array' });
-                const ws = wb.Sheets[wb.SheetNames[0]];
-                const rows = XLSX.utils.sheet_to_json(ws, { defval: '' });
+                const rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { defval: '' });
                 let addedG = 0, addedS = 0;
-
                 rows.forEach((row, idx) => {
                     const keys = Object.keys(row);
                     const peranRaw = String(row.Peran || row.peran || row[keys[0]] || '').trim().toLowerCase();
                     const nama = String(row.Nama || row.nama || row[keys[1]] || '').trim();
                     const info = String(row.Kelas_atau_Jabatan || row.Kelas || row.Jabatan || row[keys[2]] || '').trim();
                     if (!nama) return;
-
                     if (peranRaw.includes('siswa') || settings.kelasList.some(k => k.toLowerCase() === info.toLowerCase())) {
                         const kelas = info || settings.kelasList[0];
                         if (!settings.kelasList.includes(kelas)) settings.kelasList.push(kelas);
-                        masterSiswa.unshift({ id: Date.now() + idx + Math.random(), nama, kelas });
-                        addedS++;
+                        masterSiswa.unshift({ id: Date.now() + idx + Math.random(), nama, kelas }); addedS++;
                     } else {
-                        masterGuru.unshift({ id: Date.now() + idx + Math.random(), nama, jabatan: info || 'Guru Mapel' });
-                        addedG++;
+                        masterGuru.unshift({ id: Date.now() + idx + Math.random(), nama, jabatan: info || 'Guru Mapel' }); addedG++;
                     }
                 });
-
                 localStorage.setItem(KEY_SETTINGS, JSON.stringify(settings));
                 syncClassDropdowns(); saveMasters(); renderMasterLists(); generateQrFromMaster();
                 showToast(`Import selesai: ${addedG} Guru, ${addedS} Siswa`);
@@ -885,11 +872,29 @@
             saveMasters(); renderMasterLists(); generateQrFromMaster();
         }
 
+        function bulkAddGuru() {
+            document.getElementById('bulkGuruInput').value.split('\n').forEach((l, i) => {
+                const [nama, jabatan] = l.split('|').map(s => s && s.trim());
+                if (nama) masterGuru.unshift({ id: Date.now() + i, nama, jabatan: jabatan || 'Guru Mapel' });
+            });
+            document.getElementById('bulkGuruInput').value = '';
+            saveMasters(); renderMasterLists(); generateQrFromMaster(); showToast('Guru diimpor');
+        }
+
         function addMasterSiswa(e) {
             e.preventDefault();
             masterSiswa.unshift({ id: Date.now(), nama: document.getElementById('masterSiswaNama').value.trim(), kelas: document.getElementById('masterSiswaKelas').value });
             document.getElementById('masterSiswaNama').value = '';
             saveMasters(); renderMasterLists(); generateQrFromMaster();
+        }
+
+        function bulkAddSiswa() {
+            document.getElementById('bulkSiswaInput').value.split('\n').forEach((l, i) => {
+                const [nama, kelas] = l.split('|').map(s => s && s.trim());
+                if (nama) masterSiswa.unshift({ id: Date.now() + i, nama, kelas: kelas || settings.kelasList[0] });
+            });
+            document.getElementById('bulkSiswaInput').value = '';
+            saveMasters(); renderMasterLists(); generateQrFromMaster(); showToast('Siswa diimpor');
         }
 
         function clearMaster(type) {
@@ -900,8 +905,8 @@
         function renderMasterLists() {
             document.getElementById('countMasterGuru').textContent = masterGuru.length;
             document.getElementById('countMasterSiswa').textContent = masterSiswa.length;
-            document.getElementById('listMasterGuru').innerHTML = masterGuru.map(g => `<div class="p-2 flex justify-between items-center"><span><strong>${g.nama}</strong> • <span class="text-slate-500">${g.jabatan}</span></span><button onclick="masterGuru=masterGuru.filter(x=>x.id!==${g.id});saveMasters();renderMasterLists()" class="text-red-600">Hapus</button></div>`).join('') || '<div class="p-3 text-center text-slate-400">Kosong</div>';
-            document.getElementById('listMasterSiswa').innerHTML = masterSiswa.map(s => `<div class="p-2 flex justify-between items-center"><span><strong>${s.nama}</strong> • <span class="text-emerald-700 font-semibold">${s.kelas}</span></span><button onclick="masterSiswa=masterSiswa.filter(x=>x.id!==${s.id});saveMasters();renderMasterLists()" class="text-red-600">Hapus</button></div>`).join('') || '<div class="p-3 text-center text-slate-400">Kosong</div>';
+            document.getElementById('listMasterGuru').innerHTML = masterGuru.map(g => `<div class="p-2 flex justify-between items-center"><span><strong>${g.nama}</strong> • <span class="text-slate-500">${g.jabatan}</span></span><button onclick="masterGuru=masterGuru.filter(x=>x.id!==${g.id});saveMasters();renderMasterLists();generateQrFromMaster()" class="text-red-600">Hapus</button></div>`).join('') || '<div class="p-3 text-center text-slate-400">Kosong</div>';
+            document.getElementById('listMasterSiswa').innerHTML = masterSiswa.map(s => `<div class="p-2 flex justify-between items-center"><span><strong>${s.nama}</strong> • <span class="text-emerald-700 font-semibold">${s.kelas}</span></span><button onclick="masterSiswa=masterSiswa.filter(x=>x.id!==${s.id});saveMasters();renderMasterLists();generateQrFromMaster()" class="text-red-600">Hapus</button></div>`).join('') || '<div class="p-3 text-center text-slate-400">Kosong</div>';
         }
 
         function generateQrFromMaster() {
@@ -918,10 +923,7 @@
             const img = el?.querySelector('img');
             const dataUrl = canvas ? canvas.toDataURL('image/png') : (img ? img.src : '');
             if (!dataUrl) return showToast('QR belum siap');
-            const a = document.createElement('a');
-            a.href = dataUrl;
-            a.download = `QR_${nama.replace(/[^a-zA-Z0-9]/g, '_')}.png`;
-            a.click();
+            const a = document.createElement('a'); a.href = dataUrl; a.download = `QR_${nama.replace(/[^a-zA-Z0-9]/g, '_')}.png`; a.click();
         }
 
         function renderSideQrPanel() {
@@ -930,7 +932,7 @@
             const list = qrCards.filter(c => (gFilter === 'ALL' || c.peran === gFilter) && (cFilter === 'ALL' || c.kelas === cFilter));
             const box = document.getElementById('sideQrList');
             if (!list.length) {
-                box.innerHTML = `<div class="col-span-full p-8 text-center text-xs text-slate-400 border border-dashed rounded-xl">Upload file Guru/Siswa di sebelah kiri untuk memunculkan QR di sini.</div>`;
+                box.innerHTML = `<div class="col-span-full p-8 text-center text-xs text-slate-400 border border-dashed rounded-xl">Input Guru atau Siswa di sebelah kiri untuk memunculkan QR di sini.</div>`;
                 return;
             }
             box.innerHTML = list.map(c => `
