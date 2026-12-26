@@ -12,6 +12,7 @@
     <script src="https://cdn.sheetjs.com/xlsx-0.20.1/package/dist/xlsx.full.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
     <style>
         body { font-family: 'Inter', sans-serif; background-color: #f8fafc; }
         #reader { width: 100%; border-radius: 0.75rem; overflow: hidden; border: 2px dashed #cbd5e1; }
@@ -204,6 +205,9 @@
                             <p class="text-xs text-slate-500 mt-0.5">Total tercatat: <strong id="totalData">0</strong> record</p>
                         </div>
                         <div class="flex flex-wrap items-center gap-2">
+                            <button onclick="exportAllClassesZip()" class="flex items-center gap-2 bg-emerald-700 hover:bg-emerald-800 text-white px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold">
+                                <i data-lucide="archive" class="w-4 h-4"></i> Download ZIP Semua Kelas
+                            </button>
                             <button onclick="exportAllWorkbook()" class="flex items-center gap-2 bg-slate-900 hover:bg-slate-800 text-white px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold">
                                 <i data-lucide="layers" class="w-4 h-4"></i> Export Paket Lengkap (Multi-Sheet)
                             </button>
@@ -220,6 +224,21 @@
                         <button onclick="exportSpecific('Siswa', 'Pulang', 'ALL')" class="px-3 py-2 rounded-xl bg-teal-50 hover:bg-teal-100 text-teal-800 border border-teal-200 text-xs font-semibold text-left">🎒 Siswa — Pulang</button>
                         <button onclick="exportSelectedClass('Datang')" class="px-3 py-2 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200 text-xs font-semibold text-left">🏫 Kelas — Datang</button>
                         <button onclick="exportSelectedClass('Pulang')" class="px-3 py-2 rounded-xl bg-orange-50 hover:bg-orange-100 text-orange-900 border border-orange-200 text-xs font-semibold text-left">🏫 Kelas — Pulang</button>
+                    </div>
+
+                    <!-- Download Terpisah Per Kelas (Otomatis dari settings.kelasList) -->
+                    <div class="bg-slate-50 border border-slate-200 rounded-2xl p-3.5 space-y-2.5">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <span class="text-xs font-bold text-slate-800">Download Excel Terpisah Per Kelas</span>
+                            <div class="flex items-center gap-1.5 text-[11px]">
+                                <span class="text-slate-500">Mode ZIP:</span>
+                                <select id="zipClassMode" class="px-2 py-1 rounded-lg border border-slate-300 bg-white font-medium">
+                                    <option value="combined">1 File / Kelas (Datang & Pulang)</option>
+                                    <option value="split">Pisah Datang & Pulang / Kelas</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div id="classExportButtons" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-2"></div>
                     </div>
 
                     <div class="flex flex-wrap items-center gap-3 pt-1">
@@ -572,6 +591,28 @@
             document.getElementById('masterSiswaKelas').innerHTML = kelas.map(k => `<option value="${k}">${k}</option>`).join('');
             document.getElementById('filterKelas').innerHTML = `<option value="ALL">Semua Kelas</option>` + kelas.map(k => `<option value="${k}">${k}</option>`).join('');
             document.getElementById('qrFilterClass').innerHTML = `<option value="ALL">Semua 7 Kelas</option>` + kelas.map(k => `<option value="${k}">${k}</option>`).join('');
+            renderClassExportButtons();
+        }
+
+        function renderClassExportButtons() {
+            const box = document.getElementById('classExportButtons');
+            if (!box) return;
+            box.innerHTML = settings.kelasList.map(k => {
+                const count = absensiList.filter(r => r.peran === 'Siswa' && r.kelas === k).length;
+                const esc = k.replace(/'/g, "\\'");
+                return `
+                    <div class="bg-white border border-slate-200 rounded-xl p-2.5 flex items-center justify-between gap-2">
+                        <div class="min-w-0">
+                            <div class="text-xs font-bold text-slate-900 truncate">${k}</div>
+                            <div class="text-[10px] text-slate-500">${count} data</div>
+                        </div>
+                        <div class="flex items-center gap-1 shrink-0">
+                            <button type="button" onclick="exportClassCombined('${esc}')" class="px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-900 text-white text-[10px] font-semibold" title="Semua jenis di kelas ini">Semua</button>
+                            <button type="button" onclick="exportSpecific('Siswa', 'Datang', '${esc}')" class="px-2 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 text-[10px] font-semibold">Datang</button>
+                            <button type="button" onclick="exportSpecific('Siswa', 'Pulang', '${esc}')" class="px-2 py-1 rounded-lg bg-blue-50 hover:bg-blue-100 text-blue-800 border border-blue-200 text-[10px] font-semibold">Pulang</button>
+                        </div>
+                    </div>`;
+            }).join('');
         }
 
         function updateSettingsUI() {
@@ -828,6 +869,7 @@
             const kelasF = document.getElementById('filterKelas').value;
             const filtered = absensiList.filter(r => (peranF === 'ALL' || r.peran === peranF) && (jenisF === 'ALL' || r.jenis === jenisF) && (kelasF === 'ALL' || r.kelas === kelasF));
             document.getElementById('totalData').textContent = absensiList.length;
+            renderClassExportButtons();
             const tbody = document.getElementById('rekapTableBody');
             if (!filtered.length) { tbody.innerHTML = `<tr><td colspan="9" class="py-8 text-center text-slate-400">Belum ada data sesuai filter.</td></tr>`; return; }
             tbody.innerHTML = filtered.map((r, i) => `
@@ -1121,7 +1163,7 @@
 
         function exportSelectedClass(jenis) {
             const kelas = document.getElementById('filterKelas').value;
-            if (kelas === 'ALL') return showToast('Pilih salah satu dari 7 kelas di filter dulu.');
+            if (kelas === 'ALL') return showToast('Pilih salah satu kelas di filter dulu atau klik tombol kelas di bawah.');
             exportSpecific('Siswa', jenis, kelas);
         }
 
@@ -1148,13 +1190,76 @@
             const url = URL.createObjectURL(blob); const a = document.createElement('a'); a.href = url; a.download = filename; a.click(); URL.revokeObjectURL(url);
         }
 
+        async function exportClassCombined(kelas) {
+            const rows = absensiList.filter(r => r.peran === 'Siswa' && r.kelas === kelas);
+            if (!rows.length) return showToast(`Tidak ada data Siswa untuk kelas ${kelas}`);
+            const wb = new ExcelJS.Workbook();
+            buildWorksheetFromRecords(wb, `Kelas_${kelas}`, `REKAP ABSENSI KELAS ${kelas.toUpperCase()}`, rows);
+            const datang = rows.filter(r => r.jenis === 'Datang');
+            const pulang = rows.filter(r => r.jenis === 'Pulang');
+            if (datang.length) buildWorksheetFromRecords(wb, `Datang_${kelas}`, `REKAP DATANG - ${kelas.toUpperCase()}`, datang);
+            if (pulang.length) buildWorksheetFromRecords(wb, `Pulang_${kelas}`, `REKAP PULANG - ${kelas.toUpperCase()}`, pulang);
+            await downloadWorkbook(wb, `Absensi_Kelas_${kelas.replace(/\s+/g, '_')}_${new Date().toISOString().slice(0, 10)}.xlsx`);
+            showToast(`Excel kelas ${kelas} berhasil diunduh`);
+        }
+
         async function exportSpecific(peran, jenis, kelas) {
             const rows = absensiList.filter(r => r.peran === peran && r.jenis === jenis && (kelas === 'ALL' || r.kelas === kelas));
-            if (!rows.length) return showToast(`Tidak ada data ${peran} - ${jenis}`);
+            if (!rows.length) return showToast(`Tidak ada data ${peran} - ${jenis}${kelas !== 'ALL' ? ' (' + kelas + ')' : ''}`);
             const wb = new ExcelJS.Workbook();
             buildWorksheetFromRecords(wb, `${peran}_${jenis}`, `REKAP ${peran.toUpperCase()} - ${jenis.toUpperCase()}${kelas !== 'ALL' ? ' (' + kelas + ')' : ''}`, rows);
             await downloadWorkbook(wb, `Absensi_${peran}_${jenis}${kelas !== 'ALL' ? '_' + kelas.replace(/\s+/g, '_') : ''}_${new Date().toISOString().slice(0, 10)}.xlsx`);
             showToast('Excel terpisah berhasil diunduh');
+        }
+
+        async function exportAllClassesZip() {
+            if (!window.JSZip) return showToast('Pustaka JSZip belum termuat; gunakan tombol per kelas.');
+            const dateStr = new Date().toISOString().slice(0, 10);
+            const mode = document.getElementById('zipClassMode')?.value || 'combined';
+            const zip = new JSZip();
+            let fileCount = 0;
+
+            const addWorkbookToZip = async (filename, sheetName, title, rows) => {
+                if (!rows.length) return;
+                const wb = new ExcelJS.Workbook();
+                buildWorksheetFromRecords(wb, sheetName, title, rows);
+                const buf = await wb.xlsx.writeBuffer();
+                zip.file(filename, buf);
+                fileCount++;
+            };
+
+            const guruDatang = absensiList.filter(r => r.peran === 'Guru' && r.jenis === 'Datang');
+            const guruPulang = absensiList.filter(r => r.peran === 'Guru' && r.jenis === 'Pulang');
+            await addWorkbookToZip(`Guru_Datang_${dateStr}.xlsx`, 'Guru_Datang', 'REKAP GURU - DATANG', guruDatang);
+            await addWorkbookToZip(`Guru_Pulang_${dateStr}.xlsx`, 'Guru_Pulang', 'REKAP GURU - PULANG', guruPulang);
+
+            for (const kelas of settings.kelasList) {
+                const safe = kelas.replace(/\s+/g, '_');
+                const rows = absensiList.filter(r => r.peran === 'Siswa' && r.kelas === kelas);
+                if (!rows.length) continue;
+
+                if (mode === 'split') {
+                    await addWorkbookToZip(`Kelas_${safe}_Datang_${dateStr}.xlsx`, `Datang_${kelas}`, `REKAP DATANG - ${kelas.toUpperCase()}`, rows.filter(r => r.jenis === 'Datang'));
+                    await addWorkbookToZip(`Kelas_${safe}_Pulang_${dateStr}.xlsx`, `Pulang_${kelas}`, `REKAP PULANG - ${kelas.toUpperCase()}`, rows.filter(r => r.jenis === 'Pulang'));
+                } else {
+                    const wb = new ExcelJS.Workbook();
+                    buildWorksheetFromRecords(wb, `Kelas_${kelas}`, `REKAP ABSENSI KELAS ${kelas.toUpperCase()}`, rows);
+                    const datang = rows.filter(r => r.jenis === 'Datang');
+                    const pulang = rows.filter(r => r.jenis === 'Pulang');
+                    if (datang.length) buildWorksheetFromRecords(wb, `Datang_${kelas}`, `REKAP DATANG - ${kelas.toUpperCase()}`, datang);
+                    if (pulang.length) buildWorksheetFromRecords(wb, `Pulang_${kelas}`, `REKAP PULANG - ${kelas.toUpperCase()}`, pulang);
+                    const buf = await wb.xlsx.writeBuffer();
+                    zip.file(`Kelas_${safe}_${dateStr}.xlsx`, buf);
+                    fileCount++;
+                }
+            }
+
+            if (!fileCount) return showToast('Belum ada data absensi untuk di-ZIP.');
+            const blob = await zip.generateAsync({ type: 'blob' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a'); a.href = url; a.download = `Rekap_Excel_Terpisah_Kelas_${dateStr}.zip`; a.click();
+            URL.revokeObjectURL(url);
+            showToast(`ZIP berhasil diunduh (${fileCount} file Excel)`);
         }
 
         async function exportAllWorkbook() {
