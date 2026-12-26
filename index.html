@@ -11,6 +11,7 @@
     <script src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js"></script>
     <script src="https://cdn.sheetjs.com/xlsx-0.20.1/package/dist/xlsx.full.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
     <style>
         body { font-family: 'Inter', sans-serif; background-color: #f8fafc; }
         #reader { width: 100%; border-radius: 0.75rem; overflow: hidden; border: 2px dashed #cbd5e1; }
@@ -34,7 +35,7 @@
                 </div>
                 <div>
                     <h1 class="text-xl font-bold text-slate-900 leading-tight">Sistem Absensi Guru & Siswa</h1>
-                    <p class="text-xs text-slate-500">7 Kelas Otomatis • Input & Upload Guru/Siswa Terpisah • Unduh QR • Excel Terpisah</p>
+                    <p class="text-xs text-slate-500">7 Kelas Otomatis • Input & Upload Guru/Siswa Terpisah • Unduh QR PNG/PDF • Excel Terpisah</p>
                 </div>
             </div>
             <div class="flex items-center justify-between sm:justify-end gap-3">
@@ -343,9 +344,14 @@
                         <h2 class="text-base font-bold text-slate-900 flex items-center gap-2">
                             <i data-lucide="download" class="w-5 h-5 text-indigo-600"></i> Unduh QR Code Guru & Siswa
                         </h2>
-                        <button onclick="generateQrFromMaster()" class="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold">
-                            Sinkronkan QR
-                        </button>
+                        <div class="flex items-center gap-1.5">
+                            <button type="button" onclick="downloadQrPdf('side')" class="px-3 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold">
+                                Unduh PDF
+                            </button>
+                            <button type="button" onclick="generateQrFromMaster()" class="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold">
+                                Sinkronkan QR
+                            </button>
+                        </div>
                     </div>
 
                     <div class="flex flex-wrap items-center gap-2">
@@ -374,9 +380,10 @@
                     <h2 class="text-base font-bold text-slate-900">Cetak Kartu QR Code (A4)</h2>
                     <p class="text-xs text-slate-500">Total kartu: <strong id="totalQrCards">0</strong></p>
                 </div>
-                <div class="flex gap-2">
-                    <button onclick="generateQrFromMaster()" class="px-4 py-2 rounded-xl bg-indigo-600 text-white text-xs sm:text-sm font-semibold">Sinkronkan Master</button>
-                    <button onclick="window.print()" class="px-4 py-2 rounded-xl bg-slate-800 text-white text-xs sm:text-sm font-semibold">Cetak Sekarang</button>
+                <div class="flex flex-wrap gap-2">
+                    <button type="button" onclick="generateQrFromMaster()" class="px-4 py-2 rounded-xl bg-indigo-600 text-white text-xs sm:text-sm font-semibold">Sinkronkan Master</button>
+                    <button type="button" onclick="downloadQrPdf('all')" class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs sm:text-sm font-semibold">Unduh PDF (A4)</button>
+                    <button type="button" onclick="window.print()" class="px-4 py-2 rounded-xl bg-slate-800 text-white text-xs sm:text-sm font-semibold">Cetak Sekarang</button>
                 </div>
             </section>
             <section id="qrGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5"></section>
@@ -960,13 +967,105 @@
             saveQrCards(); renderSideQrPanel(); renderQrCards();
         }
 
-        function downloadQrPng(elementId, nama) {
+        function getQrDataUrl(elementId) {
             const el = document.getElementById(elementId);
             const canvas = el?.querySelector('canvas');
+            if (canvas) return canvas.toDataURL('image/png');
             const img = el?.querySelector('img');
-            const dataUrl = canvas ? canvas.toDataURL('image/png') : (img ? img.src : '');
+            return img ? img.src : '';
+        }
+
+        function buildQrDataUrlOffscreen(payload, size = 240) {
+            const holder = document.createElement('div');
+            new QRCode(holder, { text: payload, width: size, height: size, correctLevel: QRCode.CorrectLevel.H });
+            const canvas = holder.querySelector('canvas');
+            if (canvas) return canvas.toDataURL('image/png');
+            const img = holder.querySelector('img');
+            return img ? img.src : '';
+        }
+
+        function downloadQrPng(elementId, nama) {
+            const dataUrl = getQrDataUrl(elementId);
             if (!dataUrl) return showToast('QR belum siap');
             const a = document.createElement('a'); a.href = dataUrl; a.download = `QR_${nama.replace(/[^a-zA-Z0-9]/g, '_')}.png`; a.click();
+        }
+
+        function drawQrCardOnPdf(doc, card, dataUrl, x, y, cardW, cardH) {
+            const qrSize = 34;
+            doc.setDrawColor(203, 213, 225);
+            doc.roundedRect(x, y, cardW, cardH, 3, 3);
+
+            doc.setFont('helvetica', 'bold');
+            doc.setFontSize(8);
+            if (card.peran === 'Siswa') doc.setTextColor(4, 120, 87);
+            else doc.setTextColor(29, 78, 216);
+            doc.text(`${card.peran.toUpperCase()} • ${card.sub}`, x + cardW / 2, y + 7, { align: 'center' });
+
+            doc.addImage(dataUrl, 'PNG', x + (cardW - qrSize) / 2, y + 10, qrSize, qrSize);
+
+            doc.setFontSize(9);
+            doc.setTextColor(15, 23, 42);
+            const lines = doc.splitTextToSize(card.nama, cardW - 6).slice(0, 2);
+            doc.text(lines, x + cardW / 2, y + 49, { align: 'center' });
+        }
+
+        function downloadSingleQrPdf(cardId) {
+            const jspdfLib = window.jspdf?.jsPDF;
+            if (!jspdfLib) return showToast('Pustaka jsPDF belum termuat.');
+            const card = qrCards.find(c => c.id === cardId);
+            if (!card) return showToast('Data QR tidak ditemukan.');
+            const dataUrl = getQrDataUrl('printqr-' + card.id) || getQrDataUrl('sideqr-' + card.id) || buildQrDataUrlOffscreen(card.payload, 240);
+            if (!dataUrl) return showToast('QR belum siap');
+
+            const doc = new jspdfLib({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+            drawQrCardOnPdf(doc, card, dataUrl, 60, 45, 90, 66);
+            doc.save(`QR_${card.nama.replace(/[^a-zA-Z0-9]/g, '_')}.pdf`);
+            showToast('PDF kartu QR berhasil diunduh');
+        }
+
+        function downloadQrPdf(mode = 'all') {
+            const jspdfLib = window.jspdf?.jsPDF;
+            if (!jspdfLib) return showToast('Pustaka jsPDF belum termuat.');
+
+            let list = qrCards;
+            if (mode === 'side') {
+                const gFilter = document.getElementById('qrFilterGroup')?.value || 'ALL';
+                const cFilter = document.getElementById('qrFilterClass')?.value || 'ALL';
+                list = qrCards.filter(c => (gFilter === 'ALL' || c.peran === gFilter) && (cFilter === 'ALL' || c.kelas === cFilter));
+            }
+            if (!list.length) return showToast('Belum ada kartu QR untuk diunduh.');
+
+            const doc = new jspdfLib({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+            const pageW = 210, margin = 12, gap = 6;
+            const cols = 3, rows = 4;
+            const cardW = (pageW - margin * 2 - gap * (cols - 1)) / cols;
+            const cardH = 62;
+
+            let idxOnPage = 0;
+            let added = 0;
+
+            list.forEach((c) => {
+                const prefix = mode === 'side' ? 'sideqr-' : 'printqr-';
+                const dataUrl = getQrDataUrl(prefix + c.id) || getQrDataUrl('printqr-' + c.id) || getQrDataUrl('sideqr-' + c.id) || buildQrDataUrlOffscreen(c.payload, 220);
+                if (!dataUrl) return;
+
+                if (added > 0 && idxOnPage === 0) doc.addPage();
+
+                const col = idxOnPage % cols;
+                const row = Math.floor(idxOnPage / cols);
+                const x = margin + col * (cardW + gap);
+                const y = margin + row * (cardH + gap);
+
+                drawQrCardOnPdf(doc, c, dataUrl, x, y, cardW, cardH);
+
+                added++;
+                idxOnPage = (idxOnPage + 1) % (cols * rows);
+            });
+
+            if (!added) return showToast('Gagal membuat PDF QR.');
+            const suffix = mode === 'side' ? `_${document.getElementById('qrFilterGroup').value}_${document.getElementById('qrFilterClass').value}` : '';
+            doc.save(`Kartu_QR${suffix.replace(/\s+/g, '_')}_${new Date().toISOString().slice(0, 10)}.pdf`);
+            showToast(`PDF berhasil diunduh (${added} kartu)`);
         }
 
         function renderSideQrPanel() {
@@ -984,9 +1083,14 @@
                     <div class="min-w-0 flex-1">
                         <div class="text-[10px] font-bold uppercase ${c.peran === 'Siswa' ? 'text-emerald-700' : 'text-blue-700'}">${c.peran} • ${c.sub}</div>
                         <div class="text-xs font-bold text-slate-900 truncate">${c.nama}</div>
-                        <button onclick="downloadQrPng('sideqr-${c.id}', '${c.nama.replace(/'/g, "\\'")}')" class="mt-1.5 inline-flex items-center gap-1 text-[11px] font-semibold bg-indigo-600 hover:bg-indigo-700 text-white px-2.5 py-1 rounded-lg">
-                            Unduh PNG
-                        </button>
+                        <div class="mt-1.5 flex flex-wrap gap-1">
+                            <button onclick="downloadQrPng('sideqr-${c.id}', '${c.nama.replace(/'/g, "\\'")}')" class="inline-flex items-center gap-1 text-[11px] font-semibold bg-indigo-600 hover:bg-indigo-700 text-white px-2.5 py-1 rounded-lg">
+                                PNG
+                            </button>
+                            <button onclick="downloadSingleQrPdf('${c.id}')" class="inline-flex items-center gap-1 text-[11px] font-semibold bg-rose-600 hover:bg-rose-700 text-white px-2.5 py-1 rounded-lg">
+                                PDF
+                            </button>
+                        </div>
                     </div>
                 </div>`).join('');
             list.forEach(c => {
@@ -1004,7 +1108,10 @@
                     <span class="text-[10px] font-bold uppercase px-2.5 py-0.5 rounded-full mb-2 ${c.peran === 'Siswa' ? 'bg-emerald-50 text-emerald-700' : 'bg-blue-50 text-blue-700'}">${c.peran} • ${c.sub}</span>
                     <div id="printqr-${c.id}" class="p-2 bg-white border rounded-xl mb-2"></div>
                     <div class="font-bold text-sm text-slate-900">${c.nama}</div>
-                    <button onclick="downloadQrPng('printqr-${c.id}', '${c.nama.replace(/'/g, "\\'")}')" class="mt-3 w-full py-1.5 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-semibold no-print">Unduh PNG</button>
+                    <div class="mt-3 w-full grid grid-cols-2 gap-1.5 no-print">
+                        <button onclick="downloadQrPng('printqr-${c.id}', '${c.nama.replace(/'/g, "\\'")}')" class="py-1.5 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-semibold">PNG</button>
+                        <button onclick="downloadSingleQrPdf('${c.id}')" class="py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-semibold">PDF</button>
+                    </div>
                 </div>`).join('');
             qrCards.forEach(c => {
                 const el = document.getElementById('printqr-' + c.id);
@@ -1067,4 +1174,3 @@
     </script>
 </body>
 </html>
-```[cite: 3]
