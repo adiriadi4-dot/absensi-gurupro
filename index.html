@@ -60,7 +60,7 @@
                 </div>
                 <div>
                     <h1 class="text-xl font-bold text-slate-900 leading-tight">Sistem Absensi Guru</h1>
-                    <p class="text-xs text-slate-500">Auto-Scan QR • Buat QR Guru • Excel Siap Cetak • Lapor Grup WA</p>
+                    <p class="text-xs text-slate-500">Scan Responsif • Buat QR Guru • Excel Siap Cetak • Lapor Grup WA</p>
                 </div>
             </div>
 
@@ -126,7 +126,7 @@
             <!-- Grid: Panel Scan & Form Input -->
             <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
                 <section class="lg:col-span-5 bg-white rounded-2xl border border-slate-200 shadow-sm p-5 flex flex-col">
-                    <div class="flex items-center justify-between mb-3">
+                    <div class="flex items-center justify-between gap-2 mb-3">
                         <h2 class="text-base font-bold text-slate-900 flex items-center gap-2">
                             <i data-lucide="camera" class="w-5 h-5 text-blue-600"></i>
                             Scan Barcode / QR Kartu
@@ -136,25 +136,52 @@
                         </span>
                     </div>
 
+                    <!-- Pilihan Kamera & Mode Antrean -->
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 mb-3">
+                        <select id="cameraFacingSelect" onchange="restartCameraIfRunning()"
+                            class="px-3 py-2 rounded-xl border border-slate-300 text-xs font-medium bg-white focus:ring-2 focus:ring-blue-500 outline-none">
+                            <option value="environment">Kamera Belakang (HP)</option>
+                            <option value="user">Kamera Depan / Webcam</option>
+                        </select>
+                        <label class="flex items-center gap-2 text-xs text-slate-700 bg-slate-50 border border-slate-200 px-3 py-2 rounded-xl cursor-pointer select-none">
+                            <input type="checkbox" id="continuousScanToggle" checked class="w-4 h-4 text-blue-600 rounded">
+                            <span><strong>Mode Antrean</strong> (tetap aktif)</span>
+                        </label>
+                    </div>
+
+                    <!-- Toggle Auto-Absen -->
                     <label class="flex items-center gap-2 text-xs text-slate-700 bg-blue-50 border border-blue-100 px-3 py-2 rounded-xl mb-3 cursor-pointer select-none">
                         <input type="checkbox" id="autoSubmitToggle" checked class="w-4 h-4 text-blue-600 rounded focus:ring-blue-500">
                         <span><strong>Auto-Absen:</strong> Langsung simpan & catat jam saat QR terbaca</span>
                     </label>
 
-                    <div id="reader" class="bg-slate-50 min-h-[240px] flex flex-col items-center justify-center p-4 text-center mb-4">
+                    <!-- Feedback Scan Terakhir -->
+                    <div id="lastScanBanner" class="hidden text-xs font-medium px-3 py-2 rounded-xl border mb-3 flex items-center justify-between gap-2">
+                        <span id="lastScanText">-</span>
+                        <button type="button" onclick="openLastRecordModal()" class="underline font-semibold shrink-0">Lihat WA</button>
+                    </div>
+
+                    <!-- Container Kamera -->
+                    <div id="reader" class="bg-slate-50 min-h-[250px] flex flex-col items-center justify-center p-4 text-center mb-4">
                         <i data-lucide="scan-line" class="w-12 h-12 text-slate-300 mb-2"></i>
                         <p class="text-sm text-slate-500">Klik <strong>Mulai Kamera</strong> untuk memindai barcode/QR code guru.</p>
                         <p class="text-xs text-slate-400 mt-1">Format teks QR: <code>Nama Guru|Jabatan</code></p>
                     </div>
 
-                    <div class="grid grid-cols-2 gap-2.5 mt-auto">
-                        <button id="btnToggleCam" onclick="toggleCamera()" class="col-span-2 sm:col-span-1 flex items-center justify-center gap-2 bg-blue-600 hover:bg-blue-700 text-white font-medium py-2.5 px-4 rounded-xl text-sm transition shadow-sm">
+                    <!-- Kontrol Kamera, Upload Gambar & Simulasi -->
+                    <div class="grid grid-cols-2 sm:grid-cols-3 gap-2 mt-auto">
+                        <button id="btnToggleCam" onclick="toggleCamera()" class="col-span-2 sm:col-span-1 flex items-center justify-center gap-1.5 bg-blue-600 hover:bg-blue-700 text-white font-medium py-2.5 px-3 rounded-xl text-xs sm:text-sm transition shadow-sm">
                             <i data-lucide="video" class="w-4 h-4"></i>
                             <span>Mulai Kamera</span>
                         </button>
-                        <button onclick="simulasiScan()" class="col-span-2 sm:col-span-1 flex items-center justify-center gap-2 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 font-medium py-2.5 px-4 rounded-xl text-sm transition">
+                        <label class="flex items-center justify-center gap-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-300 font-medium py-2.5 px-3 rounded-xl text-xs sm:text-sm transition cursor-pointer">
+                            <i data-lucide="image-up" class="w-4 h-4"></i>
+                            <span>File QR</span>
+                            <input type="file" id="qrFileInput" accept="image/*" onchange="scanFromFile(event)" class="hidden">
+                        </label>
+                        <button onclick="simulasiScan()" class="flex items-center justify-center gap-1.5 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 font-medium py-2.5 px-3 rounded-xl text-xs sm:text-sm transition">
                             <i data-lucide="sparkles" class="w-4 h-4"></i>
-                            <span>Simulasi Scan</span>
+                            <span>Simulasi</span>
                         </button>
                     </div>
                 </section>
@@ -520,7 +547,11 @@
         let guruQrList = [];
         let html5QrcodeScanner = null;
         let isCameraRunning = false;
+        let isScanProcessing = false;
+        let lastScanKey = '';
+        let lastScanTime = 0;
         let lastWaMessage = '';
+        let lastSavedRecord = null;
 
         window.onload = function () {
             lucide.createIcons();
@@ -563,12 +594,12 @@
                 const osc = ctx.createOscillator();
                 const gain = ctx.createGain();
                 osc.type = 'sine';
-                osc.frequency.value = 880;
+                osc.frequency.value = 920;
                 gain.gain.value = 0.12;
                 osc.connect(gain);
                 gain.connect(ctx.destination);
                 osc.start();
-                osc.stop(ctx.currentTime + 0.15);
+                osc.stop(ctx.currentTime + 0.12);
             } catch (e) {}
         }
 
@@ -621,7 +652,7 @@
             document.getElementById('toastMessage').textContent = msg;
             toast.classList.remove('hidden');
             clearTimeout(toastTimer);
-            toastTimer = setTimeout(() => toast.classList.add('hidden'), 3000);
+            toastTimer = setTimeout(() => toast.classList.add('hidden'), 2800);
         }
 
         function copyToClipboard(text) {
@@ -692,9 +723,11 @@
             }
         }
 
+        // --- Scanner Barcode / QR Code Responsif ---
         async function toggleCamera() {
             const btn = document.getElementById('btnToggleCam');
             const badge = document.getElementById('cameraStatusBadge');
+            const facing = document.getElementById('cameraFacingSelect').value;
 
             if (isCameraRunning && html5QrcodeScanner) {
                 try {
@@ -717,15 +750,24 @@
             }
 
             try {
-                html5QrcodeScanner = new Html5Qrcode("reader");
+                html5QrcodeScanner = new Html5Qrcode("reader", {
+                    experimentalFeatures: { useBarCodeDetectorIfSupported: true }
+                });
+                const readerWidth = document.getElementById('reader').clientWidth || 300;
+                const boxSize = Math.max(180, Math.min(260, Math.floor(readerWidth * 0.72)));
+
                 await html5QrcodeScanner.start(
-                    { facingMode: "environment" },
-                    { fps: 10, qrbox: { width: 220, height: 220 } },
+                    { facingMode: facing },
+                    {
+                        fps: 20,
+                        qrbox: { width: boxSize, height: boxSize },
+                        aspectRatio: 1.0
+                    },
                     onScanSuccess,
                     () => {}
                 );
                 isCameraRunning = true;
-                btn.innerHTML = '<i data-lucide="video-off" class="w-4 h-4"></i><span>Hentikan Kamera</span>';
+                btn.innerHTML = '<i data-lucide="video-off" class="w-4 h-4"></i><span>Stop Kamera</span>';
                 btn.classList.replace('bg-blue-600', 'bg-red-600');
                 btn.classList.replace('hover:bg-blue-700', 'hover:bg-red-700');
                 badge.textContent = 'Kamera Aktif';
@@ -736,13 +778,56 @@
             }
         }
 
+        async function restartCameraIfRunning() {
+            if (!isCameraRunning) return;
+            await toggleCamera();
+            await toggleCamera();
+        }
+
+        async function scanFromFile(event) {
+            const file = event.target.files && event.target.files[0];
+            if (!file) return;
+            try {
+                const tempScanner = new Html5Qrcode("reader");
+                const decodedText = await tempScanner.scanFile(file, true);
+                onScanSuccess(decodedText);
+                await tempScanner.clear();
+            } catch (err) {
+                showToast('QR/Barcode pada gambar tidak terbaca.');
+            }
+            event.target.value = '';
+        }
+
         function onScanSuccess(decodedText) {
+            const jenis = document.getElementById('jenisAbsen').value;
+            const scanKey = `${decodedText.trim()}|${jenis}`;
+            const nowMs = Date.now();
+
+            // Cooldown anti-double 1,8 detik
+            if (isScanProcessing) return;
+            if (scanKey === lastScanKey && nowMs - lastScanTime < 1800) return;
+
+            isScanProcessing = true;
+            lastScanKey = scanKey;
+            lastScanTime = nowMs;
+
             playBeep();
             isiFormDariScan(decodedText);
+
+            const isContinuous = document.getElementById('continuousScanToggle').checked;
             const isAuto = document.getElementById('autoSubmitToggle').checked;
-            if (isCameraRunning) toggleCamera();
-            if (isAuto) prosesSimpanAbsen();
-            else showToast('Barcode/QR berhasil dipindai!');
+
+            if (!isContinuous && isCameraRunning) {
+                toggleCamera();
+            }
+
+            if (isAuto) {
+                prosesSimpanAbsen({ showModal: !isContinuous });
+            } else {
+                showToast('QR terbaca! Periksa lalu klik Simpan.');
+            }
+
+            setTimeout(() => { isScanProcessing = false; }, 900);
         }
 
         function isiFormDariScan(rawText) {
@@ -787,8 +872,24 @@
             ];
             const acak = contohGuru[Math.floor(Math.random() * contohGuru.length)];
             isiFormDariScan(acak);
-            if (document.getElementById('autoSubmitToggle').checked) prosesSimpanAbsen();
-            else showToast('Simulasi scan berhasil');
+            const isContinuous = document.getElementById('continuousScanToggle').checked;
+            if (document.getElementById('autoSubmitToggle').checked) {
+                prosesSimpanAbsen({ showModal: !isContinuous });
+            } else {
+                showToast('Simulasi scan berhasil');
+            }
+        }
+
+        function updateLastScanBanner(record) {
+            const banner = document.getElementById('lastScanBanner');
+            const text = document.getElementById('lastScanText');
+            banner.className = `text-xs font-medium px-3 py-2 rounded-xl border mb-3 flex items-center justify-between gap-2 ${record.badgeClass}`;
+            text.textContent = `${record.statusEmoji} ${record.nama} (${record.jenisAbsen} ${record.jamDatang}) — ${record.statusLabel}`;
+            banner.classList.remove('hidden');
+        }
+
+        function openLastRecordModal() {
+            if (lastSavedRecord) showResultModal(lastSavedRecord);
         }
 
         function hitungStatus(jamStr, jenisAbsen) {
@@ -903,10 +1004,10 @@
 
         function handleAbsen(e) {
             e.preventDefault();
-            prosesSimpanAbsen();
+            prosesSimpanAbsen({ showModal: true });
         }
 
-        function prosesSimpanAbsen() {
+        function prosesSimpanAbsen(opts = { showModal: true }) {
             const jenisAbsen = document.getElementById('jenisAbsen').value;
             const nama = document.getElementById('namaGuru').value.trim();
             const jabatan = document.getElementById('jabatanGuru').value;
@@ -939,9 +1040,17 @@
             };
 
             absensiList.unshift(record);
+            lastSavedRecord = record;
+            lastWaMessage = buatFormatPesanWA(record);
             saveData();
             renderTable();
-            showResultModal(record);
+            updateLastScanBanner(record);
+
+            if (opts.showModal) {
+                showResultModal(record);
+            } else {
+                showToast(`${record.statusEmoji} ${nama} tercatat (${record.statusLabel})`);
+            }
 
             document.getElementById('namaGuru').value = '';
             document.getElementById('keterangan').value = '';
@@ -1099,7 +1208,7 @@
                     const wb = new ExcelJS.Workbook();
                     const ws = wb.addWorksheet('Rekap Absensi Guru', {
                         pageSetup: {
-                            paperSize: 9, // A4
+                            paperSize: 9,
                             orientation: 'landscape',
                             fitToPage: true,
                             fitToWidth: 1,
@@ -1109,7 +1218,6 @@
                         views: [{ showGridLines: true }]
                     });
 
-                    // Kop Judul
                     ws.mergeCells('A1:I1');
                     const cTitle = ws.getCell('A1');
                     cTitle.value = 'REKAPITULASI ABSENSI GURU';
@@ -1131,7 +1239,6 @@
                     cMeta.alignment = { horizontal: 'center', vertical: 'middle' };
                     ws.getRow(3).height = 18;
 
-                    // Header Tabel (Baris 5)
                     const headers = ['No', 'Nama Guru', 'Jabatan', 'Jenis', 'Tanggal', 'Jam (WIB)', 'Status', 'Selisih Waktu', 'Keterangan'];
                     const headerRow = ws.getRow(5);
                     headerRow.height = 24;
@@ -1148,11 +1255,10 @@
                         cell.value = h;
                         cell.font = { name: 'Calibri', size: 11, bold: true, color: { argb: 'FFFFFFFF' } };
                         cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF1E3A8A' } };
-                        cell.alignment = { horizontal: i === 0 || i >= 3 && i <= 5 ? 'center' : 'left', vertical: 'middle', wrapText: true };
+                        cell.alignment = { horizontal: i === 0 || (i >= 3 && i <= 5) ? 'center' : 'left', vertical: 'middle', wrapText: true };
                         cell.border = thinBorder;
                     });
 
-                    // Isi Data (Mulai Baris 6)
                     let rowIdx = 6;
                     ordered.forEach((item, index) => {
                         const row = ws.getRow(rowIdx);
@@ -1198,7 +1304,6 @@
                                 vertical: 'middle',
                                 wrapText: true
                             };
-
                             if (i === 6) {
                                 cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: statusBg } };
                                 cell.font = { name: 'Calibri', size: 10.5, bold: true, color: { argb: statusFg } };
@@ -1208,7 +1313,6 @@
                         rowIdx++;
                     });
 
-                    // Ringkasan di bawah
                     rowIdx += 1;
                     const summaryRows = [
                         ['Total Tercatat', absensiList.length],
@@ -1241,7 +1345,6 @@
                         rowIdx++;
                     });
 
-                    // Blok Tanda Tangan Kepala Sekolah (kanan bawah)
                     const sigStart = rowIdx - 4;
                     ws.mergeCells(`G${sigStart}:I${sigStart}`);
                     ws.getCell(`G${sigStart}`).value = `Dicetak pada: ${tglCetak}`;
@@ -1257,9 +1360,7 @@
                     sigName.font = { bold: true, underline: true };
                     sigName.alignment = { horizontal: 'center' };
 
-                    // Lebar Kolom
-                    const widths = [7, 28, 22, 12, 14, 12, 24, 22, 28];
-                    widths.forEach((w, idx) => { ws.getColumn(idx + 1).width = w; });
+                    [7, 28, 22, 12, 14, 12, 24, 22, 28].forEach((w, idx) => { ws.getColumn(idx + 1).width = w; });
 
                     const buffer = await wb.xlsx.writeBuffer();
                     const blob = new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
@@ -1276,7 +1377,6 @@
                 }
             }
 
-            // Fallback SheetJS
             const rows = ordered.map((item, idx) => ({
                 'No': idx + 1,
                 'Nama Guru': item.nama,
